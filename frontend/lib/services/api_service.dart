@@ -4,6 +4,39 @@ import 'package:http/http.dart' as http;
 
 import '../models/campaign.dart';
 
+class AuthUser {
+  const AuthUser({
+    required this.id,
+    required this.fullName,
+    required this.email,
+    required this.phone,
+  });
+
+  final int id;
+  final String fullName;
+  final String email;
+  final String phone;
+
+  factory AuthUser.fromJson(Map<String, dynamic> json) {
+    return AuthUser(
+      id: (json['id'] as num?)?.toInt() ?? 0,
+      fullName: (json['full_name'] as String?) ?? 'FUNDORA Member',
+      email: (json['email'] as String?) ?? '',
+      phone: (json['phone'] as String?) ?? '',
+    );
+  }
+}
+
+class AuthResult {
+  const AuthResult({
+    required this.token,
+    required this.user,
+  });
+
+  final String token;
+  final AuthUser user;
+}
+
 class ApiService {
   ApiService({
     this.baseUrl = 'http://127.0.0.1:8080',
@@ -19,6 +52,60 @@ class ApiService {
       throw Exception('Health check failed (${response.statusCode})');
     }
     return jsonDecode(response.body) as Map<String, dynamic>;
+  }
+
+  Future<AuthResult> login({
+    required String email,
+    required String phone,
+    required String password,
+  }) async {
+    final normalizedPhone = phone.trim().isEmpty
+        ? ''
+        : (phone.trim().startsWith('+91')
+            ? phone.trim()
+            : '+91${phone.trim()}');
+
+    final response = await _client.post(
+      Uri.parse('$baseUrl/api/auth/login'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'email': email.trim(),
+        'phone': normalizedPhone,
+        'identifier': email.trim().isNotEmpty ? email.trim() : normalizedPhone,
+        'password': password,
+      }),
+    );
+
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(
+        (decoded['error'] as String?) ?? 'Login failed (${response.statusCode})',
+      );
+    }
+
+    return AuthResult(
+      token: (decoded['token'] as String?) ?? '',
+      user: AuthUser.fromJson(decoded['user'] as Map<String, dynamic>),
+    );
+  }
+
+  Future<String> forgotPassword({required String identifier}) async {
+    final response = await _client.post(
+      Uri.parse('$baseUrl/api/auth/forgot-password'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({'identifier': identifier.trim()}),
+    );
+
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 200) {
+      throw Exception(
+        (decoded['error'] as String?) ??
+            'Could not send reset link (${response.statusCode})',
+      );
+    }
+
+    return (decoded['message'] as String?) ??
+        'Password reset instructions sent.';
   }
 
   Future<List<Campaign>> fetchCampaigns() async {

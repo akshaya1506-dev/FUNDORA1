@@ -1,12 +1,21 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
 struct sqlite3;
 
 namespace fundora {
+
+struct User {
+    int64_t id = 0;
+    std::string full_name;
+    std::string email;
+    std::string phone;
+    std::string created_at;
+};
 
 struct Campaign {
     int64_t id = 0;
@@ -33,7 +42,19 @@ public:
     void exec_sql(const std::string& sql);
     void exec_file(const std::string& sql_file_path);
 
-    int64_t create_user(const std::string& full_name, const std::string& email);
+    // Ensures auth columns exist and seeds the default demo account if missing.
+    void ensure_demo_auth_account();
+
+    int64_t create_user(const std::string& full_name,
+                        const std::string& email,
+                        const std::string& phone = "",
+                        const std::string& password = "");
+
+    std::optional<User> authenticate_user(const std::string& identifier,
+                                          const std::string& password) const;
+
+    std::optional<User> find_user_by_identifier(const std::string& identifier) const;
+
     int64_t create_campaign(int64_t owner_id,
                             const std::string& title,
                             const std::string& description,
@@ -47,6 +68,9 @@ public:
     std::vector<Campaign> list_campaigns() const;
 
     static std::string campaigns_to_json(const std::vector<Campaign>& campaigns);
+    static std::string hash_password(const std::string& password);
+    static std::string normalize_phone(const std::string& phone);
+    static std::string normalize_email(const std::string& email);
 
 private:
     sqlite3* db_ = nullptr;

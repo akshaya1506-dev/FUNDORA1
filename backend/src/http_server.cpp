@@ -85,6 +85,113 @@ std::string HttpServer::build_response(const std::string& method,
         return make_http_response(200, "OK", "application/json", payload.dump());
     }
 
+    if (method == "POST" && path == "/api/auth/login") {
+        try {
+            const auto payload = json::parse(body);
+            const std::string email = payload.value("email", "");
+            const std::string phone = payload.value("phone", "");
+            const std::string identifier = payload.value("identifier", !email.empty() ? email : phone);
+            const std::string password = payload.at("password").get<std::string>();
+
+            auto user = db_.authenticate_user(identifier, password);
+            if (!user && !phone.empty() && !email.empty()) {
+                user = db_.authenticate_user(phone, password);
+            }
+            if (!user) {
+                return make_http_response(
+                    401,
+                    "Unauthorized",
+                    "application/json",
+                    json{{"error", "Invalid email/mobile number or password"}}.dump());
+            }
+
+            const std::string token = Database::hash_password(
+                std::to_string(user->id) + "::" + user->email + "::session");
+            const json resp = {
+                {"status", "authenticated"},
+                {"token", token},
+                {"user", {
+                    {"id", user->id},
+                    {"full_name", user->full_name},
+                    {"email", user->email},
+                    {"phone", user->phone},
+                    {"created_at", user->created_at},
+                }},
+            };
+            return make_http_response(200, "OK", "application/json", resp.dump());
+        } catch (const json::exception& ex) {
+            return make_http_response(
+                400,
+                "Bad Request",
+                "application/json",
+                json{{"error", std::string("Invalid JSON: ") + ex.what()}}.dump());
+        } catch (const std::exception& ex) {
+            return make_http_response(
+                500,
+                "Internal Server Error",
+                "application/json",
+                json{{"error", ex.what()}}.dump());
+        }
+    }
+
+    if (method == "POST" && path == "/api/auth/register") {
+        try {
+            const auto payload = json::parse(body);
+            const std::string full_name = payload.at("full_name").get<std::string>();
+            const std::string email = payload.at("email").get<std::string>();
+            const std::string phone = payload.value("phone", "");
+            const std::string password = payload.at("password").get<std::string>();
+
+            const int64_t id = db_.create_user(full_name, email, phone, password);
+            return make_http_response(
+                201,
+                "Created",
+                "application/json",
+                json{{"id", id}, {"status", "registered"}}.dump());
+        } catch (const json::exception& ex) {
+            return make_http_response(
+                400,
+                "Bad Request",
+                "application/json",
+                json{{"error", std::string("Invalid JSON: ") + ex.what()}}.dump());
+        } catch (const std::exception& ex) {
+            return make_http_response(
+                400,
+                "Bad Request",
+                "application/json",
+                json{{"error", ex.what()}}.dump());
+        }
+    }
+
+    if (method == "POST" && path == "/api/auth/forgot-password") {
+        try {
+            const auto payload = json::parse(body);
+            const std::string identifier = payload.at("identifier").get<std::string>();
+            const auto user = db_.find_user_by_identifier(identifier);
+            if (!user) {
+                return make_http_response(
+                    404,
+                    "Not Found",
+                    "application/json",
+                    json{{"error", "No account found for that email or +91 mobile number"}}.dump());
+            }
+            return make_http_response(
+                200,
+                "OK",
+                "application/json",
+                json{
+                    {"status", "reset_sent"},
+                    {"message", "Password reset instructions sent to " + user->email + "."},
+                }.dump());
+        } catch (const json::exception& ex) {
+            return make_http_response(
+                400,
+                "Bad Request",
+                "application/json",
+                json{{"error", std::string("Invalid JSON: ") + ex.what()}}.dump());
+        }
+    }
+
     if (method == "GET" && path == "/api/campaigns") {
         try {
             const auto campaigns = db_.list_campaigns();

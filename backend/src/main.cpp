@@ -35,6 +35,7 @@ int main(int argc, char* argv[]) {
         if (!seed_path.empty()) {
             db.exec_file(seed_path);
         }
+        db.ensure_demo_auth_account();
 
         const auto campaigns = db.list_campaigns();
         std::cout << "Database ready (" << db_path << ") — "

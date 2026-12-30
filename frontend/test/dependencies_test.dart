@@ -27,10 +27,34 @@ void main() {
     expect(decoded.raisedAmountCents, 125000);
   });
 
-  test('ApiService parses health and campaigns JSON via http', () async {
+  test('ApiService parses health, campaigns, and auth endpoints via http', () async {
     final mockClient = MockClient((request) async {
       if (request.url.path == '/health') {
         return http.Response(jsonEncode({'status': 'ok'}), 200);
+      }
+      if (request.url.path == '/api/auth/login') {
+        return http.Response(
+          jsonEncode({
+            'status': 'authenticated',
+            'token': 'demo-token',
+            'user': {
+              'id': 1,
+              'full_name': 'Akshaya',
+              'email': 'akshaya@fundora.local',
+              'phone': '+919876543210',
+            },
+          }),
+          200,
+        );
+      }
+      if (request.url.path == '/api/auth/forgot-password') {
+        return http.Response(
+          jsonEncode({
+            'status': 'reset_sent',
+            'message': 'Password reset instructions sent to akshaya@fundora.local.',
+          }),
+          200,
+        );
       }
       if (request.url.path == '/api/campaigns') {
         return http.Response(
@@ -56,6 +80,17 @@ void main() {
     final api = ApiService(client: mockClient);
     final health = await api.checkHealth();
     expect(health['status'], 'ok');
+
+    final auth = await api.login(
+      email: 'akshaya@fundora.local',
+      phone: '9876543210',
+      password: 'Fundora@123',
+    );
+    expect(auth.user.fullName, 'Akshaya');
+    expect(auth.user.phone, '+919876543210');
+
+    final resetMsg = await api.forgotPassword(identifier: '+919876543210');
+    expect(resetMsg, contains('Password reset instructions'));
 
     final campaigns = await api.fetchCampaigns();
     expect(campaigns, hasLength(1));

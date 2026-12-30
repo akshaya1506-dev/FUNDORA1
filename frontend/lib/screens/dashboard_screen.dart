@@ -42,7 +42,16 @@ const List<Campaign> _sampleCampaigns = [
 ];
 
 class FundoraDashboardScreen extends StatefulWidget {
-  const FundoraDashboardScreen({super.key});
+  const FundoraDashboardScreen({
+    super.key,
+    this.userName = 'Akshaya',
+    this.userEmail = 'akshaya@fundora.local',
+    this.onLogoutConfirmed,
+  });
+
+  final String userName;
+  final String userEmail;
+  final VoidCallback? onLogoutConfirmed;
 
   @override
   State<FundoraDashboardScreen> createState() => _FundoraDashboardScreenState();
@@ -110,11 +119,15 @@ class _FundoraDashboardScreenState extends State<FundoraDashboardScreen> {
     if (confirmed == true && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Signed out of FUNDORA (demo session).'),
+          content: Text('Signed out of FUNDORA.'),
           backgroundColor: FundoraColors.royalPurple,
         ),
       );
-      setState(() => _selected = FundoraNavSection.dashboard);
+      if (widget.onLogoutConfirmed != null) {
+        widget.onLogoutConfirmed!();
+      } else {
+        setState(() => _selected = FundoraNavSection.dashboard);
+      }
     }
   }
 

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/dashboard_screen.dart';
+import 'screens/login_screen.dart';
+import 'services/api_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/iphone_preview_frame.dart';
 import 'widgets/responsive_layout.dart';
@@ -10,27 +12,77 @@ void main() {
   runApp(const FundoraApp());
 }
 
-class FundoraApp extends StatelessWidget {
-  const FundoraApp({super.key, this.enableWebPreview = kIsWeb});
+class FundoraApp extends StatefulWidget {
+  const FundoraApp({
+    super.key,
+    this.enableWebPreview = kIsWeb,
+    this.startAuthenticated = false,
+    this.apiService,
+  });
 
   /// Shows the interactive iPhone preview frame toolbar on browser platforms.
   final bool enableWebPreview;
 
+  /// Allows tests/previews to open directly into the dashboard if desired.
+  final bool startAuthenticated;
+
+  final ApiService? apiService;
+
+  @override
+  State<FundoraApp> createState() => _FundoraAppState();
+}
+
+class _FundoraAppState extends State<FundoraApp> {
+  AuthUser? _currentUser;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.startAuthenticated) {
+      _currentUser = const AuthUser(
+        id: 1,
+        fullName: 'Akshaya',
+        email: 'akshaya@fundora.local',
+        phone: '+919876543210',
+      );
+    }
+  }
+
+  Widget _buildActiveScreen() {
+    if (_currentUser == null) {
+      return FundoraLoginScreen(
+        apiService: widget.apiService,
+        onLoginSuccess: (user) => setState(() => _currentUser = user),
+      );
+    }
+    return FundoraDashboardScreen(
+      userName: _currentUser!.fullName,
+      userEmail: _currentUser!.email,
+      onLogoutConfirmed: () => setState(() => _currentUser = null),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final activeScreen = _buildActiveScreen();
     return MaterialApp(
       title: 'FUNDORA',
       debugShowCheckedModeBanner: false,
       theme: FundoraTheme.lightTheme,
-      home: enableWebPreview
-          ? const FundoraWebPreviewShell()
-          : const FundoraDashboardScreen(),
+      home: widget.enableWebPreview
+          ? FundoraWebPreviewShell(child: activeScreen)
+          : activeScreen,
     );
   }
 }
 
 class FundoraWebPreviewShell extends StatefulWidget {
-  const FundoraWebPreviewShell({super.key});
+  const FundoraWebPreviewShell({
+    super.key,
+    required this.child,
+  });
+
+  final Widget child;
 
   @override
   State<FundoraWebPreviewShell> createState() => _FundoraWebPreviewShellState();
@@ -52,7 +104,7 @@ class _FundoraWebPreviewShellState extends State<FundoraWebPreviewShell> {
         };
 
         if (!canFrame) {
-          return const FundoraDashboardScreen();
+          return widget.child;
         }
 
         return Scaffold(
@@ -71,7 +123,6 @@ class _FundoraWebPreviewShellState extends State<FundoraWebPreviewShell> {
             ),
             child: Column(
               children: [
-                // Compact browser preview toolbar
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
@@ -151,16 +202,15 @@ class _FundoraWebPreviewShellState extends State<FundoraWebPreviewShell> {
                     ],
                   ),
                 ),
-                // Preview canvas
                 Expanded(
                   child: _showIphoneFrame
-                      ? const Padding(
-                          padding: EdgeInsets.all(16),
+                      ? Padding(
+                          padding: const EdgeInsets.all(16),
                           child: IphonePreviewFrame(
-                            child: FundoraDashboardScreen(),
+                            child: widget.child,
                           ),
                         )
-                      : const FundoraDashboardScreen(),
+                      : widget.child,
                 ),
               ],
             ),
