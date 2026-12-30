@@ -1,0 +1,6 @@
+{
+  "appName": "FUNDORA",
+  "version": "1.0.0",
+  "apiBaseUrl": "http://127.0.0.1:8080",
+  "defaultCurrency": "USD"
+}
