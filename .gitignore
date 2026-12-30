@@ -1,0 +1,14 @@
+# Build outputs
+build/
+Common-Template/
+database/*.db
+database/*.db-journal
+database/*.db-wal
+database/*.db-shm
+
+# Flutter generated files
+frontend/.dart_tool/
+frontend/build/
+frontend/.flutter-plugins
+frontend/.flutter-plugins-dependencies
+frontend/.packages
