@@ -217,9 +217,13 @@ void Database::ensure_demo_auth_account() {
 int64_t Database::create_user(const std::string& full_name,
                               const std::string& email,
                               const std::string& phone,
-                              const std::string& password) {
+                              const std::string& password,
+                              const std::string& community_name,
+                              const std::string& community_role,
+                              const std::string& city) {
     const char* sql =
-        "INSERT INTO users (full_name, email, phone, password_hash) VALUES (?, ?, ?, ?);";
+        "INSERT INTO users (full_name, email, phone, password_hash, community_name, community_role, city) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?);";
     StmtGuard guard;
     if (sqlite3_prepare_v2(db_, sql, -1, &guard.stmt, nullptr) != SQLITE_OK) {
         throw std::runtime_error(std::string("Prepare failed: ") + sqlite3_errmsg(db_));
@@ -237,6 +241,9 @@ int64_t Database::create_user(const std::string& full_name,
         sqlite3_bind_text(guard.stmt, 3, norm_phone.c_str(), -1, SQLITE_TRANSIENT);
     }
     sqlite3_bind_text(guard.stmt, 4, pass_hash.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(guard.stmt, 5, community_name.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(guard.stmt, 6, community_role.c_str(), -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(guard.stmt, 7, city.c_str(), -1, SQLITE_TRANSIENT);
 
     if (sqlite3_step(guard.stmt) != SQLITE_DONE) {
         throw std::runtime_error(std::string("Insert user failed: ") + sqlite3_errmsg(db_));
@@ -249,7 +256,8 @@ std::optional<User> Database::find_user_by_identifier(const std::string& identif
     const std::string norm_phone = normalize_phone(identifier);
 
     const char* sql =
-        "SELECT id, full_name, email, COALESCE(phone, ''), created_at "
+        "SELECT id, full_name, email, COALESCE(phone, ''), "
+        "       COALESCE(community_name, ''), COALESCE(community_role, 'member'), COALESCE(city, ''), created_at "
         "FROM users WHERE lower(email) = ? OR (phone IS NOT NULL AND phone = ?) LIMIT 1;";
     StmtGuard guard;
     if (sqlite3_prepare_v2(db_, sql, -1, &guard.stmt, nullptr) != SQLITE_OK) {
@@ -265,7 +273,10 @@ std::optional<User> Database::find_user_by_identifier(const std::string& identif
         u.full_name = col_text(guard.stmt, 1);
         u.email = col_text(guard.stmt, 2);
         u.phone = col_text(guard.stmt, 3);
-        u.created_at = col_text(guard.stmt, 4);
+        u.community_name = col_text(guard.stmt, 4);
+        u.community_role = col_text(guard.stmt, 5);
+        u.city = col_text(guard.stmt, 6);
+        u.created_at = col_text(guard.stmt, 7);
         return u;
     }
     return std::nullopt;
@@ -282,7 +293,8 @@ std::optional<User> Database::authenticate_user(const std::string& identifier,
     const std::string expected_hash = hash_password(password);
 
     const char* sql =
-        "SELECT id, full_name, email, COALESCE(phone, ''), created_at, password_hash "
+        "SELECT id, full_name, email, COALESCE(phone, ''), "
+        "       COALESCE(community_name, ''), COALESCE(community_role, 'member'), COALESCE(city, ''), created_at, password_hash "
         "FROM users WHERE lower(email) = ? OR (phone IS NOT NULL AND phone = ?) LIMIT 1;";
     StmtGuard guard;
     if (sqlite3_prepare_v2(db_, sql, -1, &guard.stmt, nullptr) != SQLITE_OK) {
@@ -293,14 +305,17 @@ std::optional<User> Database::authenticate_user(const std::string& identifier,
     sqlite3_bind_text(guard.stmt, 2, norm_phone.c_str(), -1, SQLITE_TRANSIENT);
 
     if (sqlite3_step(guard.stmt) == SQLITE_ROW) {
-        const std::string stored_hash = col_text(guard.stmt, 5);
+        const std::string stored_hash = col_text(guard.stmt, 8);
         if (!stored_hash.empty() && stored_hash == expected_hash) {
             User u;
             u.id = sqlite3_column_int64(guard.stmt, 0);
             u.full_name = col_text(guard.stmt, 1);
             u.email = col_text(guard.stmt, 2);
             u.phone = col_text(guard.stmt, 3);
-            u.created_at = col_text(guard.stmt, 4);
+            u.community_name = col_text(guard.stmt, 4);
+            u.community_role = col_text(guard.stmt, 5);
+            u.city = col_text(guard.stmt, 6);
+            u.created_at = col_text(guard.stmt, 7);
             return u;
         }
     }

@@ -64,6 +64,19 @@ int main() {
         R"({"email":"akshaya@fundora.local","password":"wrong"})");
     require(login_bad.find("401 Unauthorized") != std::string::npos, "Expected 401 for wrong password");
 
+    // Auth test: register new user with community details
+    const std::string register_resp = server.build_response(
+        "POST",
+        "/api/auth/register",
+        R"({"full_name":"Priya Nair","email":"priya@fundora.local","phone":"9845012345","password":"Password@1","community_name":"Green Meadows Circle","community_role":"organizer","city":"Coimbatore"})");
+    require(register_resp.find("201 Created") != std::string::npos, "Expected 201 Created for registration");
+
+    const std::string register_login = server.build_response(
+        "POST",
+        "/api/auth/login",
+        R"({"phone":"+919845012345","password":"Password@1"})");
+    require(register_login.find("200 OK") != std::string::npos, "Expected newly registered user to log in");
+
     // Auth test: forgot password -> 200 for existing, 404 for unknown
     const std::string forgot_ok = server.build_response(
         "POST",

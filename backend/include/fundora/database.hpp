@@ -14,6 +14,9 @@ struct User {
     std::string full_name;
     std::string email;
     std::string phone;
+    std::string community_name;
+    std::string community_role = "member";
+    std::string city;
     std::string created_at;
 };
 
@@ -48,7 +51,10 @@ public:
     int64_t create_user(const std::string& full_name,
                         const std::string& email,
                         const std::string& phone = "",
-                        const std::string& password = "");
+                        const std::string& password = "",
+                        const std::string& community_name = "",
+                        const std::string& community_role = "member",
+                        const std::string& city = "");
 
     std::optional<User> authenticate_user(const std::string& identifier,
                                           const std::string& password) const;

@@ -7,6 +7,9 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT NOT NULL UNIQUE,
     phone TEXT UNIQUE,
     password_hash TEXT NOT NULL DEFAULT '',
+    community_name TEXT NOT NULL DEFAULT '',
+    community_role TEXT NOT NULL DEFAULT 'member',
+    city TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

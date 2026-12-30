@@ -7,10 +7,12 @@ class FundoraLoginScreen extends StatefulWidget {
   const FundoraLoginScreen({
     super.key,
     required this.onLoginSuccess,
+    this.onNavigateToRegister,
     this.apiService,
   });
 
   final ValueChanged<AuthUser> onLoginSuccess;
+  final VoidCallback? onNavigateToRegister;
   final ApiService? apiService;
 
   @override
@@ -576,6 +578,32 @@ class _FundoraLoginScreenState extends State<FundoraLoginScreen> {
                   label: const Text('Use demo account'),
                 ),
               ),
+              if (widget.onNavigateToRegister != null) ...[
+                const SizedBox(height: 4),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text(
+                      'New to FUNDORA?',
+                      style: TextStyle(
+                        color: FundoraColors.mutedText,
+                        fontSize: 13,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: widget.onNavigateToRegister,
+                      child: const Text(
+                        'Create Account',
+                        style: TextStyle(
+                          color: FundoraColors.royalPurple,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

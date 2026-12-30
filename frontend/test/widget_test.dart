@@ -74,6 +74,76 @@ void main() {
     expect(find.text('Clean Water Initiative'), findsOneWidget);
   });
 
+  testWidgets('Registration screen validates fields and registers new user', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 1000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final mockClient = MockClient((request) async {
+      if (request.url.path == '/api/auth/register') {
+        return http.Response(
+          jsonEncode({
+            'id': 42,
+            'status': 'registered',
+            'user': {
+              'id': 42,
+              'full_name': 'Priya Nair',
+              'email': 'priya@fundora.local',
+              'phone': '+919845012345',
+              'community_name': 'Green Meadows Circle',
+              'community_role': 'organizer',
+              'city': 'Coimbatore',
+            },
+          }),
+          201,
+        );
+      }
+      return http.Response('Not found', 404);
+    });
+
+    final api = ApiService(client: mockClient);
+    await tester.pumpWidget(
+      FundoraApp(enableWebPreview: false, apiService: api),
+    );
+
+    // Navigate from Login to Register
+    await tester.tap(find.text('Create Account'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('PERSONAL DETAILS'), findsOneWidget);
+    expect(find.text('COMMUNITY DETAILS'), findsOneWidget);
+
+    // Trigger validation on empty submit
+    await tester.tap(find.widgetWithText(FilledButton, 'Create Account'));
+    await tester.pump();
+    expect(find.text('Full name is required'), findsOneWidget);
+    expect(find.text('Email address is required'), findsOneWidget);
+    expect(find.text('Indian mobile number is required'), findsOneWidget);
+    expect(find.text('Community name is required'), findsOneWidget);
+    expect(find.text('Please accept the terms to continue.'), findsOneWidget);
+
+    // Test invalid Indian mobile number (starts with 1)
+    await tester.enterText(find.widgetWithText(TextFormField, 'Indian Mobile Number'), '1234567890');
+    await tester.pump();
+    expect(find.text('Enter a valid 10-digit Indian number (starts with 6-9)'), findsOneWidget);
+
+    // Fill valid registration details
+    await tester.enterText(find.widgetWithText(TextFormField, 'Full Name'), 'Priya Nair');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Email Address'), 'priya@fundora.local');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Indian Mobile Number'), '9845012345');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'Fundora@2026');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Confirm Password'), 'Fundora@2026');
+    await tester.enterText(find.widgetWithText(TextFormField, 'Community Name'), 'Green Meadows Circle');
+    await tester.enterText(find.widgetWithText(TextFormField, 'City / Region'), 'Coimbatore');
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Create Account'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(FundoraSidebar), findsOneWidget);
+  });
+
   testWidgets('FUNDORA mobile layout renders bottom bar and drawer', (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;

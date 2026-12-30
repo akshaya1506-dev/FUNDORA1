@@ -10,12 +10,18 @@ class AuthUser {
     required this.fullName,
     required this.email,
     required this.phone,
+    this.communityName = '',
+    this.communityRole = 'member',
+    this.city = '',
   });
 
   final int id;
   final String fullName;
   final String email;
   final String phone;
+  final String communityName;
+  final String communityRole;
+  final String city;
 
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     return AuthUser(
@@ -23,6 +29,9 @@ class AuthUser {
       fullName: (json['full_name'] as String?) ?? 'FUNDORA Member',
       email: (json['email'] as String?) ?? '',
       phone: (json['phone'] as String?) ?? '',
+      communityName: (json['community_name'] as String?) ?? '',
+      communityRole: (json['community_role'] as String?) ?? 'member',
+      city: (json['city'] as String?) ?? '',
     );
   }
 }
@@ -87,6 +96,44 @@ class ApiService {
       token: (decoded['token'] as String?) ?? '',
       user: AuthUser.fromJson(decoded['user'] as Map<String, dynamic>),
     );
+  }
+
+  Future<AuthUser> register({
+    required String fullName,
+    required String email,
+    required String phone,
+    required String password,
+    required String communityName,
+    required String communityRole,
+    required String city,
+  }) async {
+    final normalizedPhone = phone.trim().startsWith('+91')
+        ? phone.trim()
+        : '+91${phone.trim()}';
+
+    final response = await _client.post(
+      Uri.parse('$baseUrl/api/auth/register'),
+      headers: const {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'full_name': fullName.trim(),
+        'email': email.trim(),
+        'phone': normalizedPhone,
+        'password': password,
+        'community_name': communityName.trim(),
+        'community_role': communityRole,
+        'city': city.trim(),
+      }),
+    );
+
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    if (response.statusCode != 201) {
+      throw Exception(
+        (decoded['error'] as String?) ??
+            'Registration failed (${response.statusCode})',
+      );
+    }
+
+    return AuthUser.fromJson(decoded['user'] as Map<String, dynamic>);
   }
 
   Future<String> forgotPassword({required String identifier}) async {

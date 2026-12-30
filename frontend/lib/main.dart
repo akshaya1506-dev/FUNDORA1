@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'screens/dashboard_screen.dart';
 import 'screens/login_screen.dart';
+import 'screens/register_screen.dart';
 import 'services/api_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/iphone_preview_frame.dart';
@@ -34,6 +35,7 @@ class FundoraApp extends StatefulWidget {
 
 class _FundoraAppState extends State<FundoraApp> {
   AuthUser? _currentUser;
+  bool _showRegister = false;
 
   @override
   void initState() {
@@ -50,15 +52,29 @@ class _FundoraAppState extends State<FundoraApp> {
 
   Widget _buildActiveScreen() {
     if (_currentUser == null) {
+      if (_showRegister) {
+        return FundoraRegisterScreen(
+          apiService: widget.apiService,
+          onRegisterSuccess: (user) => setState(() {
+            _currentUser = user;
+            _showRegister = false;
+          }),
+          onBackToLogin: () => setState(() => _showRegister = false),
+        );
+      }
       return FundoraLoginScreen(
         apiService: widget.apiService,
         onLoginSuccess: (user) => setState(() => _currentUser = user),
+        onNavigateToRegister: () => setState(() => _showRegister = true),
       );
     }
     return FundoraDashboardScreen(
       userName: _currentUser!.fullName,
       userEmail: _currentUser!.email,
-      onLogoutConfirmed: () => setState(() => _currentUser = null),
+      onLogoutConfirmed: () => setState(() {
+        _currentUser = null;
+        _showRegister = false;
+      }),
     );
   }
 

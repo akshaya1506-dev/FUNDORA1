@@ -141,13 +141,30 @@ std::string HttpServer::build_response(const std::string& method,
             const std::string email = payload.at("email").get<std::string>();
             const std::string phone = payload.value("phone", "");
             const std::string password = payload.at("password").get<std::string>();
+            const std::string community_name = payload.value("community_name", "");
+            const std::string community_role = payload.value("community_role", "member");
+            const std::string city = payload.value("city", "");
 
-            const int64_t id = db_.create_user(full_name, email, phone, password);
+            const int64_t id = db_.create_user(
+                full_name, email, phone, password, community_name, community_role, city);
+            const json resp = {
+                {"id", id},
+                {"status", "registered"},
+                {"user", {
+                    {"id", id},
+                    {"full_name", full_name},
+                    {"email", Database::normalize_email(email)},
+                    {"phone", Database::normalize_phone(phone)},
+                    {"community_name", community_name},
+                    {"community_role", community_role},
+                    {"city", city},
+                }},
+            };
             return make_http_response(
                 201,
                 "Created",
                 "application/json",
-                json{{"id", id}, {"status", "registered"}}.dump());
+                resp.dump());
         } catch (const json::exception& ex) {
             return make_http_response(
                 400,
