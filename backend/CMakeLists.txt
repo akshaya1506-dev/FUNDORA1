@@ -6,6 +6,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 find_package(SQLite3 REQUIRED)
+find_package(nlohmann_json REQUIRED)
+find_package(CURL REQUIRED)
 
 add_library(fundora_core STATIC
     src/database.cpp
@@ -20,6 +22,8 @@ target_include_directories(fundora_core
 target_link_libraries(fundora_core
     PUBLIC
         SQLite3::SQLite3
+        nlohmann_json::nlohmann_json
+        CURL::libcurl
 )
 
 if(WIN32)

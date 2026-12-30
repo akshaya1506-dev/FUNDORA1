@@ -1,5 +1,7 @@
 #include "fundora/http_server.hpp"
 
+#include <nlohmann/json.hpp>
+
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -19,6 +21,8 @@ static constexpr SocketType kInvalidSocket = -1;
 static inline void close_socket(SocketType s) { close(s); }
 #endif
 
+#include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <iostream>
 #include <sstream>
@@ -27,6 +31,8 @@ static inline void close_socket(SocketType s) { close(s); }
 
 namespace fundora {
 namespace {
+
+using json = nlohmann::json;
 
 std::string make_http_response(int status_code,
                                const std::string& status_text,
@@ -37,28 +43,46 @@ std::string make_http_response(int status_code,
         << "Content-Type: " << content_type << "\r\n"
         << "Content-Length: " << body.size() << "\r\n"
         << "Access-Control-Allow-Origin: *\r\n"
-        << "Access-Control-Allow-Methods: GET, OPTIONS\r\n"
+        << "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
         << "Access-Control-Allow-Headers: Content-Type\r\n"
         << "Connection: close\r\n\r\n"
         << body;
     return res.str();
 }
 
+size_t parse_content_length(const std::string& headers) {
+    std::istringstream stream(headers);
+    std::string line;
+    while (std::getline(stream, line)) {
+        std::string lower = line;
+        std::transform(lower.begin(), lower.end(), lower.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        const std::string key = "content-length:";
+        if (lower.rfind(key, 0) == 0) {
+            return static_cast<size_t>(std::stoul(lower.substr(key.size())));
+        }
+    }
+    return 0;
+}
+
 } // namespace
 
 HttpServer::HttpServer(Database& db, uint16_t port) : db_(db), port_(port) {}
 
-std::string HttpServer::build_response(const std::string& method, const std::string& path) const {
+std::string HttpServer::build_response(const std::string& method,
+                                       const std::string& path,
+                                       const std::string& body) const {
     if (method == "OPTIONS") {
         return make_http_response(204, "No Content", "text/plain", "");
     }
 
     if (method == "GET" && path == "/health") {
-        return make_http_response(
-            200,
-            "OK",
-            "application/json",
-            "{\"status\":\"ok\",\"service\":\"FUNDORA C++ Backend\"}");
+        const json payload = {
+            {"status", "ok"},
+            {"service", "FUNDORA C++ Backend"},
+            {"packages", {"sqlite3", "nlohmann_json", "libcurl"}},
+        };
+        return make_http_response(200, "OK", "application/json", payload.dump());
     }
 
     if (method == "GET" && path == "/api/campaigns") {
@@ -74,7 +98,73 @@ std::string HttpServer::build_response(const std::string& method, const std::str
                 500,
                 "Internal Server Error",
                 "application/json",
-                std::string("{\"error\":\"") + ex.what() + "\"}");
+                json{{"error", ex.what()}}.dump());
+        }
+    }
+
+    if (method == "POST" && path == "/api/campaigns") {
+        try {
+            const auto payload = json::parse(body);
+            const int64_t owner_id = payload.at("owner_id").get<int64_t>();
+            const std::string title = payload.at("title").get<std::string>();
+            const std::string description = payload.value("description", "");
+            const int64_t goal_amount_cents = payload.at("goal_amount_cents").get<int64_t>();
+            const std::string currency = payload.value("currency", "USD");
+
+            const int64_t id = db_.create_campaign(owner_id, title, description, goal_amount_cents, currency);
+            return make_http_response(
+                201,
+                "Created",
+                "application/json",
+                json{{"id", id}, {"status", "created"}}.dump());
+        } catch (const json::exception& ex) {
+            return make_http_response(
+                400,
+                "Bad Request",
+                "application/json",
+                json{{"error", std::string("Invalid JSON: ") + ex.what()}}.dump());
+        } catch (const std::exception& ex) {
+            return make_http_response(
+                500,
+                "Internal Server Error",
+                "application/json",
+                json{{"error", ex.what()}}.dump());
+        }
+    }
+
+    if (method == "POST" && path == "/api/contributions") {
+        try {
+            const auto payload = json::parse(body);
+            const int64_t campaign_id = payload.at("campaign_id").get<int64_t>();
+            const int64_t contributor_id = payload.value("contributor_id", int64_t{0});
+            const int64_t amount_cents = payload.at("amount_cents").get<int64_t>();
+            const std::string note = payload.value("note", "");
+
+            const bool ok = db_.add_contribution(campaign_id, contributor_id, amount_cents, note);
+            if (!ok) {
+                return make_http_response(
+                    400,
+                    "Bad Request",
+                    "application/json",
+                    json{{"error", "Contribution amount must be positive"}}.dump());
+            }
+            return make_http_response(
+                201,
+                "Created",
+                "application/json",
+                json{{"status", "recorded"}}.dump());
+        } catch (const json::exception& ex) {
+            return make_http_response(
+                400,
+                "Bad Request",
+                "application/json",
+                json{{"error", std::string("Invalid JSON: ") + ex.what()}}.dump());
+        } catch (const std::exception& ex) {
+            return make_http_response(
+                500,
+                "Internal Server Error",
+                "application/json",
+                json{{"error", ex.what()}}.dump());
         }
     }
 
@@ -82,7 +172,7 @@ std::string HttpServer::build_response(const std::string& method, const std::str
         404,
         "Not Found",
         "application/json",
-        "{\"error\":\"Endpoint not found\"}");
+        json{{"error", "Endpoint not found"}}.dump());
 }
 
 void HttpServer::serve() {
@@ -139,11 +229,30 @@ void HttpServer::serve() {
             continue;
         }
 
-        char buffer[4096];
-        std::memset(buffer, 0, sizeof(buffer));
-        const int bytes_read = recv(client_fd, buffer, sizeof(buffer) - 1, 0);
-        if (bytes_read > 0) {
-            std::istringstream req(buffer);
+        std::string raw;
+        char chunk[4096];
+        size_t header_end = std::string::npos;
+        size_t content_length = 0;
+
+        while (true) {
+            const int n = recv(client_fd, chunk, sizeof(chunk), 0);
+            if (n <= 0) {
+                break;
+            }
+            raw.append(chunk, static_cast<size_t>(n));
+            if (header_end == std::string::npos) {
+                header_end = raw.find("\r\n\r\n");
+                if (header_end != std::string::npos) {
+                    content_length = parse_content_length(raw.substr(0, header_end));
+                }
+            }
+            if (header_end != std::string::npos && raw.size() >= header_end + 4 + content_length) {
+                break;
+            }
+        }
+
+        if (!raw.empty()) {
+            std::istringstream req(raw);
             std::string method;
             std::string path;
             req >> method >> path;
@@ -153,7 +262,12 @@ void HttpServer::serve() {
                 path = path.substr(0, qpos);
             }
 
-            const std::string response = build_response(method, path);
+            std::string body;
+            if (header_end != std::string::npos && raw.size() > header_end + 4) {
+                body = raw.substr(header_end + 4, content_length > 0 ? content_length : std::string::npos);
+            }
+
+            const std::string response = build_response(method, path, body);
             send(client_fd, response.c_str(), static_cast<int>(response.size()), 0);
         }
 

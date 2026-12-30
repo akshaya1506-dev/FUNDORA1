@@ -1,5 +1,6 @@
 #include "fundora/database.hpp"
 
+#include <nlohmann/json.hpp>
 #include <sqlite3.h>
 
 #include <fstream>
@@ -9,30 +10,6 @@
 
 namespace fundora {
 namespace {
-
-std::string json_escape(const std::string& input) {
-    std::ostringstream out;
-    for (unsigned char c : input) {
-        switch (c) {
-            case '"':  out << "\\\""; break;
-            case '\\': out << "\\\\"; break;
-            case '\b': out << "\\b";  break;
-            case '\f': out << "\\f";  break;
-            case '\n': out << "\\n";  break;
-            case '\r': out << "\\r";  break;
-            case '\t': out << "\\t";  break;
-            default:
-                if (c < 0x20) {
-                    out << "\\u00";
-                    const char hex[] = "0123456789abcdef";
-                    out << hex[(c >> 4) & 0xF] << hex[c & 0xF];
-                } else {
-                    out << static_cast<char>(c);
-                }
-        }
-    }
-    return out.str();
-}
 
 std::string col_text(sqlite3_stmt* stmt, int col) {
     const unsigned char* text = sqlite3_column_text(stmt, col);
@@ -224,27 +201,21 @@ std::vector<Campaign> Database::list_campaigns() const {
 }
 
 std::string Database::campaigns_to_json(const std::vector<Campaign>& campaigns) {
-    std::ostringstream out;
-    out << "[";
-    for (size_t i = 0; i < campaigns.size(); ++i) {
-        const auto& c = campaigns[i];
-        if (i > 0) {
-            out << ",";
-        }
-        out << "{"
-            << "\"id\":" << c.id << ","
-            << "\"owner_id\":" << c.owner_id << ","
-            << "\"title\":\"" << json_escape(c.title) << "\","
-            << "\"description\":\"" << json_escape(c.description) << "\","
-            << "\"goal_amount_cents\":" << c.goal_amount_cents << ","
-            << "\"raised_amount_cents\":" << c.raised_amount_cents << ","
-            << "\"currency\":\"" << json_escape(c.currency) << "\","
-            << "\"status\":\"" << json_escape(c.status) << "\","
-            << "\"created_at\":\"" << json_escape(c.created_at) << "\""
-            << "}";
+    nlohmann::json arr = nlohmann::json::array();
+    for (const auto& c : campaigns) {
+        arr.push_back({
+            {"id", c.id},
+            {"owner_id", c.owner_id},
+            {"title", c.title},
+            {"description", c.description},
+            {"goal_amount_cents", c.goal_amount_cents},
+            {"raised_amount_cents", c.raised_amount_cents},
+            {"currency", c.currency},
+            {"status", c.status},
+            {"created_at", c.created_at},
+        });
     }
-    out << "]";
-    return out.str();
+    return arr.dump();
 }
 
 } // namespace fundora
