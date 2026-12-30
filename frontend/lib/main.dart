@@ -1,13 +1,20 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import 'screens/dashboard_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/iphone_preview_frame.dart';
+import 'widgets/responsive_layout.dart';
 
 void main() {
   runApp(const FundoraApp());
 }
 
 class FundoraApp extends StatelessWidget {
-  const FundoraApp({super.key});
+  const FundoraApp({super.key, this.enableWebPreview = kIsWeb});
+
+  /// Shows the interactive iPhone preview frame toolbar on browser platforms.
+  final bool enableWebPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -15,97 +22,151 @@ class FundoraApp extends StatelessWidget {
       title: 'FUNDORA',
       debugShowCheckedModeBanner: false,
       theme: FundoraTheme.lightTheme,
-      home: const FundoraHomePage(),
+      home: enableWebPreview
+          ? const FundoraWebPreviewShell()
+          : const FundoraDashboardScreen(),
     );
   }
 }
 
-class FundoraHomePage extends StatelessWidget {
-  const FundoraHomePage({super.key});
+class FundoraWebPreviewShell extends StatefulWidget {
+  const FundoraWebPreviewShell({super.key});
+
+  @override
+  State<FundoraWebPreviewShell> createState() => _FundoraWebPreviewShellState();
+}
+
+class _FundoraWebPreviewShellState extends State<FundoraWebPreviewShell> {
+  bool _showIphoneFrame = true;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final canFrame = constraints.maxWidth >= 520;
+        final breakpoint = FundoraBreakpoints.classify(constraints.maxWidth);
+        final modeLabel = switch (breakpoint) {
+          FundoraScreenSize.desktop => 'Desktop',
+          FundoraScreenSize.tablet => 'Tablet',
+          FundoraScreenSize.mobile => 'Mobile',
+        };
 
-    return Scaffold(
-      backgroundColor: FundoraColors.warmIvory,
-      appBar: AppBar(
-        title: const Text(
-          'FUNDORA',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            letterSpacing: 1.5,
-          ),
-        ),
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 32,
-                ),
-                child: Column(
-                  mainAxisSize: .min,
-                  children: [
-                    Image.asset(
-                      'assets/images/fundora_logo.png',
-                      width: 300,
-                      semanticLabel: 'FUNDORA logo',
-                    ),
-                    const SizedBox(height: 20),
-                    const Chip(
-                      label: Text('Community Finance Platform'),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Flutter frontend ready with C++20 + SQLite3 backend.',
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodyLarge?.copyWith(
-                        color: FundoraColors.royalPurple,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      'Default API: http://127.0.0.1:8080',
-                      textAlign: TextAlign.center,
-                      style: textTheme.bodyMedium?.copyWith(
-                        color: FundoraColors.mutedText,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    const LinearProgressIndicator(
-                      value: 0.68,
-                      minHeight: 8,
-                    ),
-                    const SizedBox(height: 20),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      alignment: WrapAlignment.center,
-                      children: [
-                        FilledButton(
-                          onPressed: () {},
-                          child: const Text('Explore Campaigns'),
-                        ),
-                        OutlinedButton(
-                          onPressed: () {},
-                          child: const Text('Connect Backend'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+        if (!canFrame) {
+          return const FundoraDashboardScreen();
+        }
+
+        return Scaffold(
+          backgroundColor: const Color(0xFFF3ECF9),
+          body: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFFEDE6F7),
+                  FundoraColors.warmIvory,
+                  Color(0xFFFFEFE9),
+                ],
               ),
             ),
+            child: Column(
+              children: [
+                // Compact browser preview toolbar
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  decoration: const BoxDecoration(
+                    color: FundoraColors.royalPurple,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Color(0x26000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      const Text(
+                        'FUNDORA Preview',
+                        style: TextStyle(
+                          color: FundoraColors.warmIvory,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: FundoraColors.lavender.withValues(alpha: 0.25),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          _showIphoneFrame ? 'iPhone Frame' : '$modeLabel Web',
+                          style: const TextStyle(
+                            color: FundoraColors.warmIvory,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment<bool>(
+                            value: true,
+                            icon: Icon(Icons.phone_iphone, size: 16),
+                            label: Text('iPhone'),
+                          ),
+                          ButtonSegment<bool>(
+                            value: false,
+                            icon: Icon(Icons.web, size: 16),
+                            label: Text('Responsive'),
+                          ),
+                        ],
+                        selected: {_showIphoneFrame},
+                        style: ButtonStyle(
+                          foregroundColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.selected)
+                                ? FundoraColors.royalPurple
+                                : FundoraColors.warmIvory,
+                          ),
+                          backgroundColor: WidgetStateProperty.resolveWith(
+                            (states) => states.contains(WidgetState.selected)
+                                ? FundoraColors.warmIvory
+                                : Colors.transparent,
+                          ),
+                          side: const WidgetStatePropertyAll(
+                            BorderSide(color: FundoraColors.lavender),
+                          ),
+                        ),
+                        onSelectionChanged: (selection) {
+                          setState(() => _showIphoneFrame = selection.first);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                // Preview canvas
+                Expanded(
+                  child: _showIphoneFrame
+                      ? const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: IphonePreviewFrame(
+                            child: FundoraDashboardScreen(),
+                          ),
+                        )
+                      : const FundoraDashboardScreen(),
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
