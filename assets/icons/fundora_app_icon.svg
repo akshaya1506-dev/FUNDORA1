@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B4F4A"/>
+      <stop offset="52%" stop-color="#0F766E"/>
+      <stop offset="100%" stop-color="#0D3B38"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="72%" cy="24%" r="58%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#2DD4BF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mintGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="100%" stop-color="#99F6E4"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE047"/>
+      <stop offset="100%" stop-color="#F59E0B"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Edge-to-edge background -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect width="1024" height="1024" fill="url(#glow)"/>
+
+  <!-- Community orbital arcs -->
+  <circle cx="512" cy="512" r="316" fill="none" stroke="url(#mintGrad)" stroke-width="26" stroke-linecap="round"
+          stroke-dasharray="560 440 520 460" transform="rotate(-38 512 512)" opacity="0.92"/>
+  <circle cx="512" cy="512" r="316" fill="none" stroke="#FFFFFF" stroke-width="14" stroke-linecap="round"
+          stroke-dasharray="260 1720" transform="rotate(118 512 512)" opacity="0.45"/>
+
+  <!-- Subtle inner community ring -->
+  <circle cx="512" cy="512" r="244" fill="#FFFFFF" fill-opacity="0.06"/>
+
+  <!-- Stylized geometric "F" ribbon mark -->
+  <!-- Spine -->
+  <rect x="374" y="314" width="84" height="396" rx="42" fill="#FFFFFF"/>
+  <!-- Top wing -->
+  <path d="M 416 314 L 664 314 C 687 314 706 333 706 356 C 706 379 687 398 664 398 L 416 398 Z" fill="#FFFFFF"/>
+  <!-- Middle flow bar -->
+  <path d="M 416 482 L 606 482 C 629 482 648 501 648 524 C 648 547 629 566 606 566 L 416 566 Z" fill="url(#mintGrad)"/>
+
+  <!-- Shared prosperity spark dot -->
+  <circle cx="678" cy="442" r="34" fill="url(#goldGrad)"/>
+  <circle cx="678" cy="442" r="50" fill="#FBBF24" fill-opacity="0.22"/>
+</svg>

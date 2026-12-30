@@ -36,17 +36,12 @@ class FundoraHomePage extends StatelessWidget {
           child: Column(
             mainAxisAlignment: .center,
             children: [
-              Icon(
-                Icons.account_balance_wallet_outlined,
-                size: 56,
-                color: Theme.of(context).colorScheme.primary,
+              Image.asset(
+                'assets/images/fundora_logo.png',
+                width: 320,
+                semanticLabel: 'FUNDORA logo',
               ),
               const SizedBox(height: 16),
-              Text(
-                'FUNDORA',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 8),
               const Text(
                 'Flutter frontend ready with C++20 + SQLite3 backend.',
                 textAlign: TextAlign.center,
